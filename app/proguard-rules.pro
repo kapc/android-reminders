@@ -1,0 +1,2 @@
+-keep class com.focusreminders.data.** { *; }
+-keep class com.focusreminders.data.Note { *; }

@@ -1,0 +1,48 @@
+// Release signing loaded from root keystore.properties (see README).
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+
+if (!keystorePropertiesFile.exists()) {
+    tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach {
+        doFirst {
+            throw new GradleException(
+                """Release signing is not configured.
+                1. Create a keystore (see README keytool command).
+                2. cp keystore.properties.example keystore.properties
+                3. Edit keystore.properties with your passwords and storeFile path.""")
+        }
+    }
+    return
+}
+
+def keystoreProperties = new Properties()
+keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+
+def storeFilePath = keystoreProperties['storeFile']?.toString()?.trim()
+def storePass = keystoreProperties['storePassword']?.toString()?.trim()
+def alias = keystoreProperties['keyAlias']?.toString()?.trim()
+def keyPass = keystoreProperties['keyPassword']?.toString()?.trim()
+
+if (!storeFilePath || !storePass || !alias || !keyPass) {
+    throw new GradleException("keystore.properties must set storeFile, storePassword, keyAlias, and keyPassword.")
+}
+
+def keystoreFile = rootProject.file(storeFilePath)
+if (!keystoreFile.exists()) {
+    throw new GradleException("Keystore not found at \"${storeFilePath}\". Create it with keytool (README).")
+}
+
+android {
+    signingConfigs {
+        release {
+            storeFile keystoreFile
+            storePassword storePass
+            keyAlias alias
+            keyPassword keyPass
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+        }
+    }
+}
