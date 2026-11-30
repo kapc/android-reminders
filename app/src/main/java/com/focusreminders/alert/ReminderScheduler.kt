@@ -9,6 +9,7 @@ import com.focusreminders.data.Reminder
 object ReminderScheduler {
   const val EXTRA_REMINDER_ID = "reminder_id"
   const val EXTRA_REMINDER_TITLE = "reminder_title"
+  const val EXTRA_ALERT_SOUND_URI = "alert_sound_uri"
 
   fun schedule(context: Context, reminder: Reminder) {
       if (reminder.isDone) return
@@ -22,7 +23,7 @@ object ReminderScheduler {
 
   fun cancel(context: Context, reminderId: Long) {
       val alarmManager = context.getSystemService(AlarmManager::class.java)
-      alarmManager.cancel(pendingIntent(context, reminderId, ""))
+      alarmManager.cancel(pendingIntent(context, reminderId, "", null))
   }
 
   fun rescheduleAll(context: Context, reminders: List<Reminder>) {
@@ -31,12 +32,15 @@ object ReminderScheduler {
   }
 
   private fun pendingIntent(context: Context, reminder: Reminder): PendingIntent =
-      pendingIntent(context, reminder.id, reminder.title)
+      pendingIntent(context, reminder.id, reminder.title, reminder.alertSoundUri)
 
-  private fun pendingIntent(context: Context, id: Long, title: String): PendingIntent {
+  private fun pendingIntent(context: Context, id: Long, title: String, alertSoundUri: String? = null): PendingIntent {
       val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
           putExtra(EXTRA_REMINDER_ID, id)
           putExtra(EXTRA_REMINDER_TITLE, title)
+          if (!alertSoundUri.isNullOrBlank()) {
+              putExtra(EXTRA_ALERT_SOUND_URI, alertSoundUri)
+          }
       }
       return PendingIntent.getBroadcast(
           context,

@@ -7,18 +7,21 @@ class NoteRepository(private val dao: NoteDao) {
 
     suspend fun getById(id: Long): Note? = dao.getById(id)
 
-    suspend fun add(content: String): Long {
-        val trimmed = content.trim()
-        require(trimmed.isNotEmpty()) { "Note is empty" }
-        return dao.insert(Note(content = trimmed))
+    suspend fun add(title: String, details: String): Long {
+        val trimmedTitle = title.trim()
+        val trimmedDetails = details.trim()
+        require(trimmedTitle.isNotEmpty() || trimmedDetails.isNotEmpty()) { "Note is empty" }
+        return dao.insert(Note(title = trimmedTitle, details = trimmedDetails))
     }
 
-    suspend fun update(note: Note, content: String) {
-        val trimmed = content.trim()
-        require(trimmed.isNotEmpty()) { "Note is empty" }
+    suspend fun update(note: Note, title: String, details: String) {
+        val trimmedTitle = title.trim()
+        val trimmedDetails = details.trim()
+        require(trimmedTitle.isNotEmpty() || trimmedDetails.isNotEmpty()) { "Note is empty" }
         dao.update(
             note.copy(
-                content = trimmed,
+                title = trimmedTitle,
+                details = trimmedDetails,
                 updatedAtMillis = System.currentTimeMillis(),
             ),
         )

@@ -12,9 +12,4 @@ class RemindersViewModelValidationTest {
         assertTrue(RemindersViewModel.defaultTrigger() > System.currentTimeMillis())
     }
 
-    @Test
-    fun inMinutes_returnsFutureMillis() {
-        val millis = RemindersViewModel.inMinutes(15)
-        assertTrue(millis > System.currentTimeMillis())
-    }
 }

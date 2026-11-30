@@ -62,6 +62,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.focusreminders.R
@@ -76,7 +77,8 @@ fun NotesScreen(viewModel: NotesViewModel) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
 
-    var draft by rememberSaveable { mutableStateOf("") }
+    var draftTitle by rememberSaveable { mutableStateOf("") }
+    var draftDetails by rememberSaveable { mutableStateOf("") }
     var editingNote by remember { mutableStateOf<Note?>(null) }
     val isEditing = editingNote != null
 
@@ -99,9 +101,16 @@ fun NotesScreen(viewModel: NotesViewModel) {
         }
     }
 
+    fun clearComposer() {
+        draftTitle = ""
+        draftDetails = ""
+        editingNote = null
+    }
+
     fun save() {
-        val text = if (isEditing) editingNote!!.content.trim() else draft.trim()
-        if (text.isEmpty()) {
+        val title = draftTitle.trim()
+        val details = draftDetails.trim()
+        if (title.isEmpty() && details.isEmpty()) {
             showError(noteEmptyError)
             return
         }
@@ -109,23 +118,31 @@ fun NotesScreen(viewModel: NotesViewModel) {
         if (isEditing) {
             viewModel.update(
                 note = editingNote!!,
-                content = text,
+                title = title,
+                details = details,
                 onSuccess = {
-                    editingNote = null
+                    clearComposer()
                     showBrief(feedbackSaved)
                 },
                 onError = { showError(it) },
             )
         } else {
             viewModel.add(
-                content = text,
+                title = title,
+                details = details,
                 onSuccess = {
-                    draft = ""
+                    clearComposer()
                     showBrief(noteAdded)
                 },
                 onError = { showError(it) },
             )
         }
+    }
+
+    fun startEdit(note: Note) {
+        editingNote = note
+        draftTitle = note.title
+        draftDetails = note.details
     }
 
     Scaffold(
@@ -155,17 +172,13 @@ fun NotesScreen(viewModel: NotesViewModel) {
         ) {
             item(key = "composer") {
                 NoteComposer(
-                    text = if (isEditing) editingNote!!.content else draft,
-                    onTextChange = {
-                        if (isEditing) {
-                            editingNote = editingNote!!.copy(content = it)
-                        } else {
-                            draft = it
-                        }
-                    },
+                    title = draftTitle,
+                    details = draftDetails,
+                    onTitleChange = { draftTitle = it },
+                    onDetailsChange = { draftDetails = it },
                     isEditing = isEditing,
                     onSave = ::save,
-                    onCancelEdit = { editingNote = null },
+                    onCancelEdit = { clearComposer() },
                     requestFocus = !isEditing,
                 )
             }
@@ -197,7 +210,7 @@ fun NotesScreen(viewModel: NotesViewModel) {
                 ) {
                     NoteCard(
                         note = note,
-                        onEdit = { editingNote = note },
+                        onEdit = { startEdit(note) },
                         onDelete = {
                             viewModel.delete(note)
                             showBrief(feedbackDeleted)
@@ -215,18 +228,21 @@ fun NotesScreen(viewModel: NotesViewModel) {
 
 @Composable
 private fun NoteComposer(
-    text: String,
-    onTextChange: (String) -> Unit,
+    title: String,
+    details: String,
+    onTitleChange: (String) -> Unit,
+    onDetailsChange: (String) -> Unit,
     isEditing: Boolean,
     onSave: () -> Unit,
     onCancelEdit: () -> Unit,
     requestFocus: Boolean,
 ) {
-    val focusRequester = remember { FocusRequester() }
+    val titleFocusRequester = remember { FocusRequester() }
+    val detailsFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(isEditing, requestFocus) {
         if (requestFocus && !isEditing) {
-            runCatching { focusRequester.requestFocus() }
+            runCatching { titleFocusRequester.requestFocus() }
         }
     }
 
@@ -250,21 +266,41 @@ private fun NoteComposer(
             )
             Spacer(modifier = Modifier.height(12.dp))
             OutlinedTextField(
-                value = text,
-                onValueChange = onTextChange,
+                value = title,
+                onValueChange = onTitleChange,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .heightIn(min = 56.dp),
+                    .focusRequester(titleFocusRequester),
                 placeholder = {
                     Text(
-                        text = stringResource(R.string.note_placeholder),
+                        text = stringResource(R.string.note_title_placeholder),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                },
+                textStyle = MaterialTheme.typography.titleMedium,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(
+                    onNext = { runCatching { detailsFocusRequester.requestFocus() } },
+                ),
+                shape = RoundedCornerShape(16.dp),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = details,
+                onValueChange = onDetailsChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(detailsFocusRequester)
+                    .heightIn(min = 140.dp),
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.note_details_placeholder),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 },
                 textStyle = MaterialTheme.typography.bodyLarge,
-                minLines = 1,
-                maxLines = 8,
+                minLines = 6,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onSave() }),
                 shape = RoundedCornerShape(16.dp),
@@ -328,6 +364,10 @@ private fun NoteCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val displayTitle = note.title.ifBlank {
+        note.details.lineSequence().firstOrNull().orEmpty().take(60).ifBlank { "Untitled" }
+    }
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -336,9 +376,19 @@ private fun NoteCard(
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             Text(
-                text = note.content,
-                style = MaterialTheme.typography.bodyLarge,
+                text = displayTitle,
+                style = MaterialTheme.typography.titleMedium,
             )
+            if (note.details.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = note.details,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    maxLines = 6,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {

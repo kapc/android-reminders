@@ -11,10 +11,16 @@ class ReminderRepository(private val dao: ReminderDao) {
 
     suspend fun getUpcoming(): List<Reminder> = dao.getUpcoming()
 
-    suspend fun add(title: String, triggerAtMillis: Long): Long {
+    suspend fun add(title: String, triggerAtMillis: Long, alertSoundUri: String? = null): Long {
         val trimmed = title.trim()
         require(trimmed.isNotEmpty()) { "Title required" }
-        return dao.insert(Reminder(title = trimmed, triggerAtMillis = triggerAtMillis))
+        return dao.insert(
+            Reminder(
+                title = trimmed,
+                triggerAtMillis = triggerAtMillis,
+                alertSoundUri = alertSoundUri,
+            ),
+        )
     }
 
     suspend fun update(reminder: Reminder) = dao.update(reminder)

@@ -21,19 +21,25 @@ class NotesViewModel(application: Application) : AndroidViewModel(application) {
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun add(content: String, onSuccess: () -> Unit = {}, onError: (String) -> Unit = {}) {
+    fun add(title: String, details: String, onSuccess: () -> Unit = {}, onError: (String) -> Unit = {}) {
         viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) { repository.add(content) }
+                withContext(Dispatchers.IO) { repository.add(title, details) }
                 onSuccess()
             }.onFailure { onError(it.message ?: "Could not save") }
         }
     }
 
-    fun update(note: Note, content: String, onSuccess: () -> Unit = {}, onError: (String) -> Unit = {}) {
+    fun update(
+        note: Note,
+        title: String,
+        details: String,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {},
+    ) {
         viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) { repository.update(note, content) }
+                withContext(Dispatchers.IO) { repository.update(note, title, details) }
                 onSuccess()
             }.onFailure { onError(it.message ?: "Could not save") }
         }

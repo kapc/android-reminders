@@ -17,10 +17,12 @@
     <string name="section_done">Done</string>
     <string name="empty_state">No upcoming reminders. Type above to add one.</string>
     <string name="completed_label">Completed</string>
-    <string name="chip_15_min">In 15 min</string>
-    <string name="chip_1_hr">In 1 hour</string>
-    <string name="chip_tonight">Tonight 8 PM</string>
-    <string name="chip_pick_date">Pick date &amp; time</string>
+    <string name="pick_date_time">Pick date &amp; time</string>
+    <string name="pick_alert">Pick alert</string>
+    <string name="alert_sound_auto">Auto</string>
+    <string name="alert_sound_custom">Custom sound</string>
+    <string name="alert_sound_label">Alert sound: %1$s</string>
+    <string name="use_auto_alert">Use Auto</string>
     <string name="mark_done">Mark done</string>
     <string name="edit">Edit</string>
     <string name="delete">Delete</string>
@@ -38,11 +40,12 @@
     <string name="tab_notes">Notes</string>
     <string name="notes_title">Notes</string>
     <string name="new_note_hint">Jot it down — no alarms</string>
-    <string name="note_placeholder">Ideas, links, random thoughts…</string>
+    <string name="note_title_placeholder">Title</string>
+    <string name="note_details_placeholder">Details — bullets, lists, anything…</string>
     <string name="add_note">Add note</string>
     <string name="edit_note">Edit note</string>
     <string name="section_notes">Your notes</string>
-    <string name="notes_empty_state">Nothing here yet. Type above to capture a quick note.</string>
+    <string name="notes_empty_state">Nothing here yet. Add a title or details above.</string>
     <string name="note_added">Note saved</string>
-    <string name="note_empty_error">Type something first</string>
+    <string name="note_empty_error">Add a title or some details first</string>
 </resources>

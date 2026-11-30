@@ -7,12 +7,17 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import android.app.Activity
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,6 +44,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,19 +74,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.focusreminders.R
+import com.focusreminders.alert.AlertSounds
 import com.focusreminders.data.Reminder
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun RemindersScreen(viewModel: RemindersViewModel) {
     val upcomingReminders by viewModel.upcomingReminders.collectAsStateWithLifecycle()
@@ -96,10 +104,12 @@ fun RemindersScreen(viewModel: RemindersViewModel) {
 
     var draftTitle by rememberSaveable { mutableStateOf("") }
     var draftTrigger by rememberSaveable { mutableStateOf(RemindersViewModel.defaultTrigger()) }
+    var draftAlertSoundUri by rememberSaveable { mutableStateOf<String?>(null) }
     var editingReminder by remember { mutableStateOf<Reminder?>(null) }
 
     val isEditing = editingReminder != null
     val activeTrigger = if (isEditing) editingReminder!!.triggerAtMillis else draftTrigger
+    val activeAlertSound = if (isEditing) editingReminder!!.alertSoundUri else draftAlertSoundUri
 
     LaunchedEffect(Unit) {
         if (!isEditing && draftTrigger <= System.currentTimeMillis()) {
@@ -150,7 +160,11 @@ fun RemindersScreen(viewModel: RemindersViewModel) {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         if (isEditing) {
             viewModel.saveChanges(
-                editingReminder!!.copy(title = title, triggerAtMillis = activeTrigger),
+                editingReminder!!.copy(
+                    title = title,
+                    triggerAtMillis = activeTrigger,
+                    alertSoundUri = activeAlertSound,
+                ),
                 onScheduleWarning = { showScheduleWarning() },
             )
             editingReminder = null
@@ -159,9 +173,11 @@ fun RemindersScreen(viewModel: RemindersViewModel) {
             viewModel.addReminder(
                 title = title,
                 triggerAtMillis = activeTrigger,
+                alertSoundUri = activeAlertSound,
                 onSuccess = {
                     draftTitle = ""
                     draftTrigger = RemindersViewModel.defaultTrigger()
+                    draftAlertSoundUri = null
                     showBrief(feedbackAdded)
                 },
                 onScheduleWarning = { showScheduleWarning() },
@@ -211,6 +227,14 @@ fun RemindersScreen(viewModel: RemindersViewModel) {
                             editingReminder = editingReminder!!.copy(triggerAtMillis = millis)
                         } else {
                             draftTrigger = millis
+                        }
+                    },
+                    alertSoundUri = activeAlertSound,
+                    onAlertSoundChange = { uri ->
+                        if (isEditing) {
+                            editingReminder = editingReminder!!.copy(alertSoundUri = uri)
+                        } else {
+                            draftAlertSoundUri = uri
                         }
                     },
                     isEditing = isEditing,
@@ -301,20 +325,49 @@ private fun SectionHeader(title: String) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReminderComposer(
     title: String,
     onTitleChange: (String) -> Unit,
     triggerAtMillis: Long,
     onTriggerChange: (Long) -> Unit,
+    alertSoundUri: String?,
+    onAlertSoundChange: (String?) -> Unit,
     isEditing: Boolean,
     onSave: () -> Unit,
     onCancelEdit: () -> Unit,
 ) {
+    val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
+    val alertLabel = AlertSounds.displayLabel(context, alertSoundUri)
+    val ringtoneLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        val data = result.data ?: return@rememberLauncherForActivityResult
+        val picked = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        }
+        onAlertSoundChange(picked?.toString())
+    }
+
+    fun openRingtonePicker() {
+        val existing = alertSoundUri?.let(Uri::parse) ?: AlertSounds.defaultAlarmUri()
+        val pickerIntent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, AlertSounds.defaultAlarmUri())
+            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existing)
+        }
+        ringtoneLauncher.launch(pickerIntent)
+    }
 
     LaunchedEffect(isEditing) {
         if (!isEditing) {
@@ -368,23 +421,48 @@ private fun ReminderComposer(
                 text = formatTrigger(triggerAtMillis),
                 style = MaterialTheme.typography.titleMedium,
             )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.alert_sound_label, alertLabel),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            )
+            if (!alertSoundUri.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                FilterChip(
+                    selected = false,
+                    onClick = { onAlertSoundChange(null) },
+                    label = { Text(stringResource(R.string.use_auto_alert)) },
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                QuickChip(stringResource(R.string.chip_15_min)) {
-                    onTriggerChange(RemindersViewModel.inMinutes(15))
+                OutlinedButton(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.pick_date_time),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
-                QuickChip(stringResource(R.string.chip_1_hr)) {
-                    onTriggerChange(RemindersViewModel.inMinutes(60))
-                }
-                QuickChip(stringResource(R.string.chip_tonight)) {
-                    onTriggerChange(RemindersViewModel.tonightAt(20))
-                }
-                QuickChip(stringResource(R.string.chip_pick_date)) {
-                    showDatePicker = true
+                OutlinedButton(
+                    onClick = { openRingtonePicker() },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.pick_alert),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             }
 
@@ -515,18 +593,6 @@ private fun ReminderComposer(
             },
         )
     }
-}
-
-@Composable
-private fun QuickChip(label: String, onClick: () -> Unit) {
-    FilterChip(
-        selected = false,
-        onClick = onClick,
-        label = {
-            Text(text = label, style = MaterialTheme.typography.labelLarge)
-        },
-        modifier = Modifier.heightIn(min = 44.dp),
-    )
 }
 
 @Composable

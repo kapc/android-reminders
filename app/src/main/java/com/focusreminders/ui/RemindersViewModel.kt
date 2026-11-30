@@ -14,10 +14,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
 
 class RemindersViewModel(application: Application) : AndroidViewModel(application) {
@@ -34,6 +31,7 @@ class RemindersViewModel(application: Application) : AndroidViewModel(applicatio
     fun addReminder(
         title: String,
         triggerAtMillis: Long,
+        alertSoundUri: String? = null,
         onSuccess: () -> Unit = {},
         onScheduleWarning: () -> Unit = {},
         onError: (String) -> Unit = {},
@@ -41,9 +39,14 @@ class RemindersViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             runCatching {
                 val reminder = withContext(Dispatchers.IO) {
-                    val id = repository.add(title, triggerAtMillis)
+                    val id = repository.add(title, triggerAtMillis, alertSoundUri)
                     repository.getById(id)
-                        ?: Reminder(id = id, title = title.trim(), triggerAtMillis = triggerAtMillis)
+                        ?: Reminder(
+                            id = id,
+                            title = title.trim(),
+                            triggerAtMillis = triggerAtMillis,
+                            alertSoundUri = alertSoundUri,
+                        )
                 }
                 onSuccess()
                 if (!scheduleAlarm(reminder)) onScheduleWarning()
@@ -103,17 +106,5 @@ class RemindersViewModel(application: Application) : AndroidViewModel(applicatio
                 .atZone(ZoneId.systemDefault())
                 .toInstant()
                 .toEpochMilli()
-
-        fun inMinutes(minutes: Long): Long =
-            Instant.now().plusSeconds(minutes * 60).toEpochMilli()
-
-        fun tonightAt(hour: Int, minute: Int = 0): Long {
-            val zone = ZoneId.systemDefault()
-            var target = LocalDateTime.of(LocalDate.now(), LocalTime.of(hour, minute))
-            if (target.isBefore(LocalDateTime.now())) {
-                target = target.plusDays(1)
-            }
-            return target.atZone(zone).toInstant().toEpochMilli()
-        }
     }
 }

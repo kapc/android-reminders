@@ -5,11 +5,12 @@ A minimalist Android reminder app for Pixel phones, built with **Kotlin**, **Jet
 ## Features
 
 - **Type to add** — large composer at the top, keyboard ready when you open the app
-- **Quick time chips** — 15 min, 1 hour, tonight at 8 PM, or pick date & time
+- **Pick date & time** — date and time picker (defaults to 30 minutes from now)
+- **Pick alert** — per-reminder alarm tone (**Auto** = system default) or any device alarm sound
 - **Upcoming & Done** — active reminders sorted soonest-first; completed ones in a separate **Done** section (most recent on top)
 - **Easy updates** — large done / edit / delete actions on each upcoming reminder
 - **Clear feedback** — haptics and snackbars when you add, save, complete, or delete
-- **Notes tab** — quick text capture only (no alarms); newest edits first
+- **Notes tab** — title + details (multiline bullets OK); no alarms; newest edits first
 - **Loud alarms** — full-screen alert, vibration, looping alarm sound for at least 30 seconds
 - **Reliable scheduling** — exact alarms, rescheduled after reboot
 

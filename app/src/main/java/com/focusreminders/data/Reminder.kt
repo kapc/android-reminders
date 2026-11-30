@@ -11,4 +11,6 @@ data class Reminder(
     val createdAtMillis: Long = System.currentTimeMillis(),
     val isDone: Boolean = false,
     val completedAtMillis: Long? = null,
+    /** null = Auto (system default alarm sound). */
+    val alertSoundUri: String? = null,
 )
