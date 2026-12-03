@@ -300,9 +300,10 @@ private fun NoteComposer(
                     )
                 },
                 textStyle = MaterialTheme.typography.bodyLarge,
+                singleLine = false,
                 minLines = 6,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onSave() }),
+                maxLines = 24,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
                 shape = RoundedCornerShape(16.dp),
             )
             Spacer(modifier = Modifier.height(20.dp))
