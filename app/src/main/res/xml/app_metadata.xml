@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppFunctionAppMetadata xmlns:appfn="http://schemas.android.com/apk/androidx.appfunctions"
+    appfn:instructions="Focus Reminders is a personal reminders and notes app.
+Operational patterns:
+- Use addReminder when the user wants to be alerted at a specific time; reminders fire loud alarms on the phone.
+- Use addNote when the user wants to jot text without an alarm (lists, bullets, details).
+- Reminders need a nonblank title. Notes need a title, details, or both.
+- For addReminder, pass triggerAtEpochMillis as Unix epoch milliseconds in the device timezone context; omit or use 0 for about 30 minutes from now.
+Constraints:
+- addNote never schedules alarms.
+- This app does not send messages, purchase items, or modify other apps.
+- Exact-alarm permission on the phone must be allowed for reminders to ring on time."
+    appfn:displayDescription="@string/app_agent_display_description" />

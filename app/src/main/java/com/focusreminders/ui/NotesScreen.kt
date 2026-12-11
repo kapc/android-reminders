@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,10 +61,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.focusreminders.R
@@ -76,6 +79,9 @@ fun NotesScreen(viewModel: NotesViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
+    var showComposer by remember { mutableStateOf(false) }
+    val appVersion = rememberAppVersionName()
 
     var draftTitle by rememberSaveable { mutableStateOf("") }
     var draftDetails by rememberSaveable { mutableStateOf("") }
@@ -101,10 +107,20 @@ fun NotesScreen(viewModel: NotesViewModel) {
         }
     }
 
+    val composerVisible = showComposer || isEditing
+
     fun clearComposer() {
         draftTitle = ""
         draftDetails = ""
         editingNote = null
+        showComposer = false
+        focusManager.clearFocus()
+    }
+
+    LaunchedEffect(Unit) {
+        showComposer = false
+        editingNote = null
+        focusManager.clearFocus()
     }
 
     fun save() {
@@ -141,6 +157,7 @@ fun NotesScreen(viewModel: NotesViewModel) {
 
     fun startEdit(note: Note) {
         editingNote = note
+        showComposer = true
         draftTitle = note.title
         draftDetails = note.details
     }
@@ -155,10 +172,32 @@ fun NotesScreen(viewModel: NotesViewModel) {
                         style = MaterialTheme.typography.titleLarge,
                     )
                 },
+                actions = {
+                    Text(
+                        text = "v$appVersion",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        modifier = Modifier.padding(end = 16.dp),
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
             )
+        },
+        floatingActionButton = {
+            AnimatedVisibility(visible = !composerVisible) {
+                ExtendedFloatingActionButton(
+                    onClick = { showComposer = true },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                        )
+                    },
+                    text = { Text(stringResource(R.string.new_note)) },
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
@@ -170,19 +209,6 @@ fun NotesScreen(viewModel: NotesViewModel) {
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item(key = "composer") {
-                NoteComposer(
-                    title = draftTitle,
-                    details = draftDetails,
-                    onTitleChange = { draftTitle = it },
-                    onDetailsChange = { draftDetails = it },
-                    isEditing = isEditing,
-                    onSave = ::save,
-                    onCancelEdit = { clearComposer() },
-                    requestFocus = !isEditing,
-                )
-            }
-
             if (notes.isNotEmpty()) {
                 item(key = "header") {
                     Text(
@@ -192,7 +218,7 @@ fun NotesScreen(viewModel: NotesViewModel) {
                         modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
                     )
                 }
-            } else if (!isEditing) {
+            } else if (!composerVisible) {
                 item(key = "empty") {
                     Text(
                         text = stringResource(R.string.notes_empty_state),
@@ -222,6 +248,20 @@ fun NotesScreen(viewModel: NotesViewModel) {
                     )
                 }
             }
+
+            if (composerVisible) {
+                item(key = "composer") {
+                    NoteComposer(
+                        title = draftTitle,
+                        details = draftDetails,
+                        onTitleChange = { draftTitle = it },
+                        onDetailsChange = { draftDetails = it },
+                        isEditing = isEditing,
+                        onSave = ::save,
+                        onCancelEdit = { clearComposer() },
+                    )
+                }
+            }
         }
     }
 }
@@ -235,15 +275,18 @@ private fun NoteComposer(
     isEditing: Boolean,
     onSave: () -> Unit,
     onCancelEdit: () -> Unit,
-    requestFocus: Boolean,
 ) {
     val titleFocusRequester = remember { FocusRequester() }
     val detailsFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(isEditing, requestFocus) {
-        if (requestFocus && !isEditing) {
-            runCatching { titleFocusRequester.requestFocus() }
-        }
+    val voiceTitlePrompt = stringResource(R.string.voice_input_note_title)
+    val voiceDetailsPrompt = stringResource(R.string.voice_input_note_details)
+    val voiceLabel = stringResource(R.string.voice_input)
+    val startTitleVoice = rememberVoiceInputHandler(voiceTitlePrompt) { spoken ->
+        onTitleChange(VoiceInput.merge(title, spoken, multiline = false))
+    }
+    val startDetailsVoice = rememberVoiceInputHandler(voiceDetailsPrompt) { spoken ->
+        onDetailsChange(VoiceInput.merge(details, spoken, multiline = true))
     }
 
     Surface(
@@ -251,8 +294,9 @@ private fun NoteComposer(
             .fillMaxWidth()
             .animateContentSize(),
         shape = RoundedCornerShape(24.dp),
-        tonalElevation = 2.dp,
-        shadowElevation = 1.dp,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+        shadowElevation = 3.dp,
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
@@ -283,6 +327,12 @@ private fun NoteComposer(
                 keyboardActions = KeyboardActions(
                     onNext = { runCatching { detailsFocusRequester.requestFocus() } },
                 ),
+                trailingIcon = {
+                    VoiceInputMicButton(
+                        onClick = startTitleVoice,
+                        contentDescription = voiceLabel,
+                    )
+                },
                 shape = RoundedCornerShape(16.dp),
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -302,54 +352,47 @@ private fun NoteComposer(
                 textStyle = MaterialTheme.typography.bodyLarge,
                 singleLine = false,
                 minLines = 6,
-                maxLines = 24,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                maxLines = Int.MAX_VALUE,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    // None = Enter inserts a newline instead of treating it as "Done".
+                    imeAction = ImeAction.None,
+                ),
+                trailingIcon = {
+                    VoiceInputMicButton(
+                        onClick = startDetailsVoice,
+                        contentDescription = voiceLabel,
+                    )
+                },
                 shape = RoundedCornerShape(16.dp),
             )
             Spacer(modifier = Modifier.height(20.dp))
-            if (isEditing) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(
+                    onClick = onCancelEdit,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp),
                 ) {
-                    TextButton(
-                        onClick = onCancelEdit,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(56.dp),
-                    ) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                    Button(
-                        onClick = onSave,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(56.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium)
-                    }
+                    Text(stringResource(R.string.cancel))
                 }
-            } else {
                 Button(
                     onClick = onSave,
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
                         .height(56.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Add,
+                        imageVector = if (isEditing) Icons.Default.Check else Icons.Outlined.Add,
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.add_note),
+                        text = stringResource(if (isEditing) R.string.save else R.string.add_note),
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
@@ -373,7 +416,8 @@ private fun NoteCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             Text(
@@ -386,8 +430,6 @@ private fun NoteCard(
                     text = note.details,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                    maxLines = 6,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))

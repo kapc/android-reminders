@@ -1,6 +1,8 @@
 package com.focusreminders
 
 import android.os.Bundle
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -13,6 +15,10 @@ import com.focusreminders.ui.theme.FocusRemindersTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
+        )
         enableEdgeToEdge()
         setContent {
             FocusRemindersTheme {
@@ -23,5 +29,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        window.decorView.post { hideKeyboardAndClearFocus() }
+    }
+
+    private fun hideKeyboardAndClearFocus() {
+        currentFocus?.clearFocus()
+        val imm = getSystemService(InputMethodManager::class.java) ?: return
+        imm.hideSoftInputFromWindow(window.decorView.windowToken, 0)
     }
 }

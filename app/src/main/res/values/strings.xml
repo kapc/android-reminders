@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Focus Reminders</string>
+    <string name="app_agent_display_description">Add timed reminders with alarms and save notes without notifications.</string>
     <string name="notification_channel_name">Reminders</string>
     <string name="notification_channel_desc">Loud reminder alerts</string>
     <string name="alert_notification_title">Reminder</string>
@@ -10,12 +11,17 @@
     <string name="new_reminder_hint">Start typing — that\'s it</string>
     <string name="composer_placeholder">Take meds, call mom, stretch…</string>
     <string name="add_reminder">Add reminder</string>
+    <string name="new_reminder">New reminder</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="edit_reminder">Update reminder</string>
     <string name="section_upcoming">Upcoming</string>
+    <string name="upcoming_day_count">+%1$d</string>
+    <string name="upcoming_open_day">View reminders for this day</string>
+    <string name="back_to_upcoming">Back to upcoming days</string>
+    <string name="upcoming_day_detail_subtitle">%1$d reminders</string>
     <string name="section_done">Done</string>
-    <string name="empty_state">No upcoming reminders. Type above to add one.</string>
+    <string name="empty_state">No upcoming reminders.</string>
     <string name="completed_label">Completed</string>
     <string name="pick_date_time">Pick date &amp; time</string>
     <string name="pick_alert">Pick alert</string>
@@ -43,9 +49,15 @@
     <string name="note_title_placeholder">Title</string>
     <string name="note_details_placeholder">Details — bullets, lists, anything…</string>
     <string name="add_note">Add note</string>
+    <string name="new_note">New note</string>
     <string name="edit_note">Edit note</string>
     <string name="section_notes">Your notes</string>
-    <string name="notes_empty_state">Nothing here yet. Add a title or details above.</string>
+    <string name="notes_empty_state">Nothing here yet.</string>
     <string name="note_added">Note saved</string>
     <string name="note_empty_error">Add a title or some details first</string>
+    <string name="voice_input_reminder">Say your reminder</string>
+    <string name="voice_input_note_title">Say the note title</string>
+    <string name="voice_input_note_details">Say note details</string>
+    <string name="voice_input_unavailable">Voice input isn\'t available on this device. Install Google app or enable speech recognition.</string>
+    <string name="voice_input">Voice input</string>
 </resources>
